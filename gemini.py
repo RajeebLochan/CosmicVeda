@@ -320,7 +320,8 @@ def _ensure_header(ws: Any) -> None:
         existing = ws.row_values(1)
         if existing != SHEETS_HEADER:
             rng_end_col = chr(ord('A') + len(SHEETS_HEADER) - 1)
-            ws.update(f"A1:{rng_end_col}1", [SHEETS_HEADER])
+            # Use named arguments to satisfy new gspread signature and silence deprecation warning
+            ws.update(values=[SHEETS_HEADER], range_name=f"A1:{rng_end_col}1")
     except Exception:
         pass
 
@@ -356,7 +357,12 @@ def append_submission(sheet_id: str, row: List[Any]) -> bool:
         if not ws:
             st.warning("Could not open worksheet. Check GOOGLE_SHEET_ID/GOOGLE_SHEET_TAB and sharing.")
             return False
-        ws.append_row(row, value_input_option='USER_ENTERED')
+        try:
+            # Prefer append_rows (values API) in recent gspread
+            ws.append_rows([row], value_input_option='USER_ENTERED')
+        except Exception:
+            # Fallback for older versions
+            ws.append_row(row, value_input_option='USER_ENTERED')
         return True
     except Exception as e:
         st.warning(f"Google Sheets append failed: {e}")
@@ -661,7 +667,9 @@ if submitted:
         sheet_id = os.getenv("GOOGLE_SHEET_ID", "")
         if sheet_id:
             ok = append_submission(sheet_id, row)
-            if not ok:
+            if ok:
+                st.success("Saved to Google Sheet.")
+            else:
                 st.warning("Could not write to Google Sheet. Check credentials and permissions.")
         else:
             st.info("Set GOOGLE_SHEET_ID in environment to enable saving to Google Sheets.")
