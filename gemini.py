@@ -274,6 +274,7 @@ def get_user_agent() -> Optional[str]:
 @st.cache_resource(show_spinner=False)
 def get_gspread_client():
     if gspread is None or Credentials is None:
+        st.warning("gspread/google-auth not installed. Check requirements.txt")
         return None
     sa_path = os.getenv("GOOGLE_SA_PATH")
     sa_json = os.getenv("GOOGLE_SA_JSON")
@@ -284,13 +285,17 @@ def get_gspread_client():
             creds = Credentials.from_service_account_info(info, scopes=SCOPES)
         elif sa_path and os.path.exists(sa_path):
             creds = Credentials.from_service_account_file(sa_path, scopes=SCOPES)
-    except Exception:
+        else:
+            st.warning("No service account found. In Streamlit Cloud, set GOOGLE_SA_JSON in Secrets.")
+    except Exception as e:
+        st.warning(f"Service account parse failed: {e}")
         creds = None
     if creds is None:
         return None
     try:
         return gspread.authorize(creds)
-    except Exception:
+    except Exception as e:
+        st.warning(f"gspread authorize failed: {e}")
         return None
 
 def get_sa_email() -> Optional[str]:
@@ -514,6 +519,11 @@ with right:
         sa_email = get_sa_email()
         st.caption(f"Service account: {sa_email or 'not configured'}")
         sheet_id_dbg = os.getenv("GOOGLE_SHEET_ID", "")
+        st.caption(f"Sheet ID: {sheet_id_dbg or 'not set'}")
+        has_json = bool(os.getenv("GOOGLE_SA_JSON"))
+        has_path = bool(os.getenv("GOOGLE_SA_PATH"))
+        st.caption(f"Auth source: {'GOOGLE_SA_JSON' if has_json else ('GOOGLE_SA_PATH' if has_path else 'none')}")
+
         if st.button("Test Google Sheets connection", use_container_width=True, key="btn_test_sheets"):
             gc = get_gspread_client()
             if not gc:
