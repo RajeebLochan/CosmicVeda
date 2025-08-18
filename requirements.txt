@@ -1,0 +1,12 @@
+streamlit>=1.35.0
+google-generativeai>=0.7.2
+python-dotenv>=1.0.1
+geopy>=2.4.1
+# timezonefinder removed to avoid Windows build-tools requirement; manual TZ override is available
+tzdata>=2024.1
+# Added for IP capture and cookies management
+streamlit-javascript>=0.1.5
+streamlit-cookies-manager>=0.2.0
+# Google Sheets
+gspread>=6.0.0
+google-auth>=2.34.0

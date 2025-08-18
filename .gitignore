@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Environments
+venv/
+.venv/
+env/
+.python-version
+
+# Streamlit
+.streamlit/
+.streamlit/secrets.toml
+
+# Logs
+*.log
+logs/
+
+# Build / dist
+build/
+dist/
+*.egg
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors/IDE
+.vscode/
+.idea/
+.history/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Node (if any)
+node_modules/
+
+# Env files and secrets
+.env
+*.env
+.env.local
+.env.development
+.env.production
+
+# Google service account keys (DO NOT COMMIT)
+GOOGLE_SA_PATH.json
+service_account.json
+*service*account*.json
