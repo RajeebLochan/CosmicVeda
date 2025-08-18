@@ -25,6 +25,16 @@ except Exception:
 # ---------- App Setup ----------
 load_dotenv()
 
+# Bridge Streamlit Cloud secrets to environment variables (production)
+try:
+    if hasattr(st, "secrets"):
+        for key in ("GOOGLE_API_KEY", "GOOGLE_SHEET_ID", "GOOGLE_SA_JSON", "COOKIE_PASSWORD", "GOOGLE_SHEET_TAB"):
+            val = st.secrets.get(key)
+            if val:
+                os.environ[key] = str(val)
+except Exception:
+    pass
+
 st.set_page_config(
     page_title="Cosmic Veda Astrology",
     page_icon=":crystal_ball:",
@@ -283,6 +293,22 @@ def get_gspread_client():
     except Exception:
         return None
 
+def get_sa_email() -> Optional[str]:
+    """Extract service account email from GOOGLE_SA_JSON or GOOGLE_SA_PATH (for debug)."""
+    try:
+        sa_json = os.getenv("GOOGLE_SA_JSON")
+        if sa_json:
+            info = json.loads(sa_json)
+            return str(info.get("client_email") or "")
+        sa_path = os.getenv("GOOGLE_SA_PATH")
+        if sa_path and os.path.exists(sa_path):
+            with open(sa_path, "r", encoding="utf-8") as f:
+                info = json.load(f)
+            return str(info.get("client_email") or "")
+    except Exception:
+        return None
+    return None
+
 # New helpers to enforce header and choose worksheet/tab
 def _ensure_header(ws: Any) -> None:
     try:
@@ -314,18 +340,21 @@ def _open_worksheet(gc: Any, sheet_id: str) -> Optional[Any]:
     except Exception:
         return None
 
-# Update append to use worksheet with header
+# Update append to show concrete error
 def append_submission(sheet_id: str, row: List[Any]) -> bool:
     gc = get_gspread_client()
     if not gc:
+        st.warning("Google Sheets client not configured. Set GOOGLE_SA_JSON in Streamlit Secrets.")
         return False
     try:
         ws = _open_worksheet(gc, sheet_id)
         if not ws:
+            st.warning("Could not open worksheet. Check GOOGLE_SHEET_ID/GOOGLE_SHEET_TAB and sharing.")
             return False
         ws.append_row(row, value_input_option='USER_ENTERED')
         return True
-    except Exception:
+    except Exception as e:
+        st.warning(f"Google Sheets append failed: {e}")
         return False
 
 # ---------- Model Setup ----------
@@ -479,9 +508,23 @@ with right:
             help="If geolocation-based timezone fails, set it manually."
         )
         st.session_state["tz_override"] = tz_override.strip()
-        # Show captured client info for debugging
         st.caption(f"Client IP: {st.session_state.get('client_ip') or 'pending...'}")
         st.caption(f"User-Agent: {st.session_state.get('user_agent') or 'pending...'}")
+        # Add service account and connection test (helps in production)
+        sa_email = get_sa_email()
+        st.caption(f"Service account: {sa_email or 'not configured'}")
+        sheet_id_dbg = os.getenv("GOOGLE_SHEET_ID", "")
+        if st.button("Test Google Sheets connection", use_container_width=True, key="btn_test_sheets"):
+            gc = get_gspread_client()
+            if not gc:
+                st.error("Sheets client not configured (check Secrets).")
+            else:
+                try:
+                    sh = gc.open_by_key(sheet_id_dbg)
+                    _ = sh.sheet1
+                    st.success("Google Sheets connection OK.")
+                except Exception as e:
+                    st.error(f"Sheets access failed: {e}")
 
     st.markdown('</div>', unsafe_allow_html=True)
 
