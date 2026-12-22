@@ -16,12 +16,6 @@ try:
     from streamlit_javascript import st_javascript
 except Exception:
     st_javascript = None
-try:
-    from streamlit_cookies_manager import EncryptedCookieManager
-    cookies = EncryptedCookieManager(prefix="cosmic_veda", password=os.getenv("COOKIE_PASSWORD", "cosmic_veda_key"))
-except Exception:
-    cookies = None
-
 # ---------- App Setup ----------
 load_dotenv()
 
@@ -34,6 +28,13 @@ try:
                 os.environ[key] = str(val)
 except Exception:
     pass
+
+# Created only after .env and Streamlit secrets are loaded, so COOKIE_PASSWORD from them is used.
+try:
+    from streamlit_cookies_manager import EncryptedCookieManager
+    cookies = EncryptedCookieManager(prefix="cosmic_veda", password=os.getenv("COOKIE_PASSWORD", "cosmic_veda_key"))
+except Exception:
+    cookies = None
 
 st.set_page_config(
     page_title="Cosmic Veda Astrology",
@@ -201,9 +202,17 @@ def life_path_number(d: date) -> int:
 
 def days_until_next_birthday(d: date) -> int:
     today = date.today()
-    next_bd = date(today.year, d.month, d.day)
+
+    def birthday_in(year: int) -> date:
+        # A 29 February birthday falls on 28 February in non-leap years.
+        try:
+            return date(year, d.month, d.day)
+        except ValueError:
+            return date(year, d.month, 28)
+
+    next_bd = birthday_in(today.year)
     if next_bd < today:
-        next_bd = date(today.year + 1, d.month, d.day)
+        next_bd = birthday_in(today.year + 1)
     return (next_bd - today).days
 
 def moon_phase(d: date) -> str:
@@ -595,7 +604,7 @@ if submitted:
         if geo:
             tz_name = find_timezone(geo["lat"], geo["lon"]) or None
         # Manual override takes precedence
-        tz_override_val = str(st.session_state.get("tz_override", "")).strip()
+        tz_override_val = str(tz_override or "").strip()
         if tz_override_val:
             try:
                 from zoneinfo import ZoneInfo
